@@ -550,6 +550,10 @@ textarea {
 .login h1 {
   justify-content: center;
 }
+.login > p {
+  text-align: center;
+  text-wrap: balance;
+}
 .login form {
   margin-top: 24px;
 }

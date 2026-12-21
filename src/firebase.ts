@@ -103,7 +103,7 @@ export async function connect(): Promise<Store> {
   const path = (table: Table) => "trips/vietnam/" + table;
   return {
     login: (email, password) =>
-      auth.signInWithEmailAndPassword(a, email + "@example.invalid", password),
+      auth.signInWithEmailAndPassword(a, email, password),
     logout: () => auth.signOut(a),
     session: (cb) => auth.onAuthStateChanged(a, (u) => cb(u?.uid ?? null)),
     authorized: async (uid) =>
