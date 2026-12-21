@@ -25,6 +25,11 @@ async function login(account) {
   await page.getByLabel("Password").fill(account.password);
   await page.getByText("Accedi").click();
   await page.waitForSelector("#trip");
+  await page.waitForSelector("dialog[open] #welcome");
+  assert.match(await page.locator("#welcome").innerText(), /sinistra.*destra/);
+  await page.waitForSelector("#home-install");
+  assert.equal(await page.locator("#add-home").innerText(), "Aggiungi");
+  await page.locator("#welcome .close").click();
   return page;
 }
 try {
@@ -178,6 +183,21 @@ try {
   await p.goForward();
   await p.reload();
   await p.waitForSelector("#trip");
+  assert.equal(await p.locator("dialog[open] #welcome").count(), 0);
+  await click("#account");
+  await click("#guide");
+  await p.waitForSelector("dialog[open] #welcome");
+  await p.evaluate(() => {
+    const request = new Event("beforeinstallprompt", { cancelable: true });
+    request.prompt = async () => ({ outcome: "dismissed" });
+    window.dispatchEvent(request);
+  });
+  await click("#home-install button");
+  await p.waitForSelector("#install-help:not(:empty)");
+  assert.equal(await p.locator("#add-home").isVisible(), false);
+  await p.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  assert.equal(await p.locator("#home-install").isVisible(), false);
+  await key("Escape");
   const q = await login(member);
   await q.locator("#account").click();
   assert.equal(await q.locator("#import,#seed").count(), 0);

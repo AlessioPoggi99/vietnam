@@ -141,9 +141,7 @@ test("SVG a dimensioni reali, sagoma stabile e sole tratte disegnabili", () => {
       assert.equal([...svg.matchAll(/class="pop"/g)].length, day.stops.length);
       assert.equal(
         [...svg.matchAll(/class="draw"/g)].length,
-        day.legs.filter(
-          (l) => l.to && (l.from || (l.mode === "train" && l.overnight)),
-        ).length,
+        day.legs.filter((l) => l.from && l.to).length,
       );
       for (const label of svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"/g))
         assert.ok(
@@ -191,30 +189,51 @@ test("swipe touch bidirezionale, rimbalzo, soglia e scroll verticale", () => {
     assert.equal(swipeAction(false, -100, 95, width), "cancel");
   }
 });
-test("treno notturno schematico con sola destinazione", () => {
+test("un solo treno notturno fra due punti, senza icona né stazioni inventate", () => {
   const geo = JSON.parse(readFileSync("src/assets/vietnam.geojson"));
-  const { days, places } = fixture;
-  for (const phase of ["depart", "arrive"]) {
+  const places = {
+    ...fixture.places,
+    b: { ...fixture.places.a, lon: 107, lat: 16 },
+  };
+  const data = structuredClone(fixture);
+  data.places = places;
+  for (const [index, phase] of ["depart", "arrive"].entries()) {
     const leg = {
       mode: "train",
       confirmed: false,
       overnight: true,
       journey: "night",
       phase,
-      to: "a",
-      label: "Arrivo",
+      from: "a",
+      to: "b",
+      label: "Partenza possibile",
     };
-    const svg = renderMap(geo, 296, 270, { ...days[0], legs: [leg] }, places);
-    assert.ok(svg.includes('data-train="' + phase + '"'));
-    assert.equal(svg.match(/class="pop"/g).length, 1);
-    assert.ok(
-      !renderMap(
-        geo,
-        296,
-        270,
-        { ...days[0], legs: [{ ...leg, to: undefined }] },
-        places,
-      ).includes("data-train"),
+    data.days[index].legs = [leg];
+    const svg = renderMap(geo, 296, 270, data.days[index], places);
+    assert.equal(svg.match(/class="draw"/g)?.length, 1);
+    assert.doesNotMatch(svg, /<rect|data-train/);
+    assert.match(svg, /stroke="#c4a5ff"/);
+    const missing = renderMap(
+      geo,
+      296,
+      270,
+      { ...data.days[index], legs: [{ ...leg, from: undefined }] },
+      places,
+    );
+    assert.doesNotMatch(missing, /class="draw"|data-train/);
+  }
+  itinerary.parse(data);
+  if (existsSync(file)) {
+    const input = itinerary.parse(JSON.parse(readFileSync(file)));
+    const trains = input.days.flatMap((d) =>
+      d.legs.filter((l) => l.mode === "train"),
+    );
+    assert.equal(trains.length, 2);
+    assert.equal(trains[0].journey, trains[1].journey);
+    assert.ok(trains[0].from && trains[0].to);
+    assert.doesNotMatch(
+      JSON.stringify(input),
+      /da confermare|tratte indicative/i,
     );
   }
 });

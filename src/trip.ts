@@ -21,11 +21,6 @@ function map(
   places: typeof state.places,
 ) {
   el.innerHTML = renderMap(geo, el.clientWidth, el.clientHeight, day, places);
-  if (el.querySelector(".draw"))
-    el.insertAdjacentHTML(
-      "beforeend",
-      '<small class="schematic">Tratte indicative</small>',
-    );
 }
 export const trip = `<section id="trip"><div id="map" aria-hidden="true"></div><div class="summary"><div id="details" aria-live="polite"></div><button id="notes">${icon("notes")} Note <span></span></button></div><div id="selector" role="group" aria-label="Seleziona giorno"></div></section>`;
 let date = "",
@@ -109,23 +104,23 @@ function details(d: Day) {
       );
     return [
       mode,
-      l.label && esc(l.label),
+      l.label && esc(l.label.replace(/da confermare/gi, "").trim()),
       name(l.from),
       l.to && "verso " + name(l.to),
       l.overnight && "notturno",
       phase,
-      !l.confirmed && "da confermare",
+      !l.confirmed && "ipotesi",
     ]
       .filter(Boolean)
       .join(" ");
   });
   const stops = d.stops.map((s) => name(s.placeId) + " " + role[s.role]);
-  const notice = d.uncertainty
-    ? esc(d.uncertainty)
-    : d.legs.some((l) => !l.confirmed)
-      ? "Da confermare"
+  // Older imported documents can still contain the former placeholder.
+  const notice =
+    d.uncertainty && !/da confermare/i.test(d.uncertainty)
+      ? esc(d.uncertainty)
       : "";
-  return `<h2>${esc(d.label)}</h2><div class="sr">${stops.join(", ")}. ${ordered.length ? "Tratte indicative. " + ordered.join(". ") : ""}</div><div class="legend" aria-hidden="true">${[...shown.values()].join("")}</div><small>${notice}</small>`;
+  return `<h2>${esc(d.label)}</h2><div class="sr">${stops.join(", ")}. ${ordered.length ? "Collegamenti schematici. " + ordered.join(". ") : ""}</div><div class="legend" aria-hidden="true">${[...shown.values()].join("")}</div><small>${notice}</small>`;
 }
 export function renderTrip(value: string) {
   date = value;

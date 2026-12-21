@@ -19,35 +19,13 @@ export const phases = {
   sameDay: "",
 };
 export function stroke(l: Leg, d: string) {
-  const [, color, dash] =
-    modes[l.confirmed || !l.from || !l.to ? l.mode : "unknown"];
+  const [, color, pattern] = modes[l.mode];
+  const dash = l.confirmed || !l.from || !l.to ? pattern : modes.unknown[2];
   const path = (w: number, c: string) =>
     `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${dash || "none"}" stroke-linecap="round" fill="none"/>`;
   return l.mode === "tram"
     ? path(4, color) + path(1, "#181b20")
     : path(l.mode === "road" ? 1.5 : 2.4, color);
-}
-// The train glyph is a diagram symbol. Only the arrival point has coordinates.
-function incomingTrain(
-  l: Leg,
-  [x, y]: number[],
-  w: number,
-  h: number,
-  scale: number,
-) {
-  const side = x > w / 2 ? -1 : 1;
-  const top = y > h / 2.5 ? -1 : 1;
-  const tx = x + side * Math.min(48, w * 0.12);
-  const ty = y + top * Math.min(115, scale * 2.45);
-  const d = `M${tx},${ty} Q${x},${(ty + y) / 2} ${x},${y}`;
-  const color = modes.train[1];
-  return `<g data-train="${l.phase}">
- <mask id="rail-${l.phase}" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><path class="draw" pathLength="1" d="${d}" fill="none" stroke="white" stroke-width="9"/></mask>
- <g mask="url(#rail-${l.phase})" opacity="${l.phase === "depart" ? 0.8 : 1}">${stroke(l, d)}</g>
- <g transform="translate(${tx} ${ty})" stroke="${color}" stroke-width="1.6" stroke-linecap="round" fill="#171421">
- <rect x="-10" y="-13" width="20" height="23" rx="5"/>
- <rect x="-6" y="-8" width="12" height="8" rx="2" fill="${color}"/>
- <path d="M-5 5h1m8 0h1M-5 10l-3 4m13-4 3 4M-6 13H6"/></g></g>`;
 }
 export function renderMap(
   geo: Geometry,
@@ -83,10 +61,6 @@ export function renderMap(
     pins = "",
     labels = "";
   day?.legs.forEach((l, i) => {
-    if (l.mode === "train" && l.overnight && !l.from && l.to && places[l.to]) {
-      routes += incomingTrain(l, xy(l.to), w, h, scale);
-      return;
-    }
     if (!l.from || !l.to) return;
     const ext = l.from === west || l.to === west;
     if (!ext && (!places[l.from] || !places[l.to])) return;

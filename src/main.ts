@@ -1,3 +1,4 @@
+import { firstAccess, showGuide } from "./welcome.ts";
 import { bindSwipe } from "./swipe.ts";
 import "./styles.css";
 import { connect, demo, local, type Store, type Change } from "./firebase.ts";
@@ -65,8 +66,9 @@ function login(db: Store) {
 }
 function account(db: Store) {
   modal(
-    `<div class="head"><h2>Account</h2>${close}</div><div class="stack">${admin() ? `<button id="import">Importa itinerario</button><input hidden type="file" accept=".json"><button id="seed">Inizializza checklist</button>` : ""}<button id="exit">Esci</button></div>`,
+    `<div class="head"><h2>Account</h2>${close}</div><div class="stack">${admin() ? `<button id="import">Importa itinerario</button><input hidden type="file" accept=".json"><button id="seed">Inizializza checklist</button>` : ""}<button id="guide">Guida e installazione</button><button id="exit">Esci</button></div>`,
   );
+  $("#guide").onclick = showGuide;
   $("#exit").onclick = () =>
     void db.logout().catch(() => feedback("Uscita non riuscita"));
   if (!admin()) return;
@@ -173,6 +175,7 @@ function mount(db: Store) {
   }
   window.onhashchange = route;
   route();
+  firstAccess(uid);
   return {
     update(table: Table) {
       const name = state.members[uid].displayName;

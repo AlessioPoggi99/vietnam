@@ -726,10 +726,62 @@ article button {
   display: none;
 }
 
-.schematic {
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-  color: var(--muted);
-  font-size: 11px;
+#welcome p {
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+.swipe-example {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 16px 0;
+  background: linear-gradient(130deg, var(--crystal), var(--surface-raised));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-top: 8px;
+}
+.swipe-example span {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.swipe-example span svg {
+  color: var(--accent);
+}
+.swipe-example i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  animation: show-swipe 1.8s ease-in-out 0.3s;
+}
+@keyframes show-swipe {
+  0%,
+  50%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-13px);
+  }
+  75% {
+    transform: translateX(13px);
+  }
+}
+#home-install {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-bottom: 12px;
+}
+#home-install h3 {
+  font-size: 16px;
+  margin: 0;
+}
+#welcome #install-help:empty {
+  display: none;
+}
+#add-home {
+  margin-top: 12px;
+  width: 100%;
 }
