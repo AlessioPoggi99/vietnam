@@ -8,7 +8,17 @@ Dopo `npm ci`, avviare `npm run demo` e scegliere **Apri demo**. Solo in svilupp
 
 ## Avvio e test locali
 
-Usare Node 24 LTS con npm e, per l'integrazione, Java 21 e Firebase CLI. Dalla radice del progetto eseguire
+Usare Node 24 LTS con npm e, per l'integrazione, Java 21 e Firebase CLI. Se `firebase --version` funziona già, si può riutilizzare la CLI installata. Su Linux x64 il workflow scarica direttamente la [CLI standalone ufficiale](https://firebase.google.com/docs/cli#install_the_firebase_cli), evitando la risoluzione delle dipendenze npm della CLI. Per fare lo stesso in locale eseguire
+
+```sh
+mkdir -p "$HOME/.local/bin"
+curl -fsSL --retry 3 https://firebase.tools/bin/linux/v15.38.1 -o "$HOME/.local/bin/firebase" &&
+  chmod +x "$HOME/.local/bin/firebase"
+export PATH="$HOME/.local/bin:$PATH"
+firebase --version
+```
+
+Dalla radice del progetto eseguire
 
 ```sh
 nvm use
@@ -16,7 +26,6 @@ npm ci
 npm run typecheck
 npm run build
 npm test
-npm install --global firebase-tools@15.38.1
 npx playwright install --with-deps chromium
 npm run test:rules
 npm run test:ui
