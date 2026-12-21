@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents/trips/vietnam {
+    function path(table, key) {
+      return /databases/$(database)/documents/trips/vietnam/$(table)/$(key);
+    }
+    function member() {
+      return request.auth != null && exists(path('members', request.auth.uid));
+    }
+    function admin() {
+      return member() && get(path('members', request.auth.uid)).data.role == 'admin';
+    }
+    function text(t, n) {
+      return t is string && t.size() <= n && t.matches('(?s).*[^\\s].*');
+    }
+    function date(v) {
+      return v is string && v.matches('2027-01-(09|1[0-9]|2[0-6])');
+    }
+    function key(v) {
+      return v is string && v.matches('[a-z][a-z0-9-]{0,39}');
+    }
+    function rowKey(v) {
+      return v is string && v.matches('[A-Za-z0-9-]{1,80}');
+    }
+    function canCreateRow(id) {
+      return member() && rowKey(id) && (!id.matches('base-.*') || admin());
+    }
+    function validRow(d) {
+      return text(d.name,100) && d.order is int && d.order >= 0
+        && d.order <= 2147483647 && d.archived is bool;
+    }
+    function newRow(d) {
+      return validRow(d) && d.createdBy == request.auth.uid
+        && d.createdAt == request.time && !d.archived;
+    }
+    function editRow(d) {
+      return member() && (resource.data.createdBy == request.auth.uid || admin())
+        && validRow(d) && d.diff(resource.data).affectedKeys().hasOnly(['archived','name']);
+    }
+    match /{table}/{id} {
+      allow read: if table in ['members','days','places','sections','items','statuses','notes'] && member();
+    }
+    match /sections/{id} {
+      allow create: if canCreateRow(id) && newRow(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name','order','kind','createdBy','createdAt','archived'])
+        && ((request.resource.data.kind == 'packing' && id != 'base-1')
+          || (request.resource.data.kind == 'predeparture' && id == 'base-1' && admin()));
+      allow update: if editRow(request.resource.data);
+    }
+    match /items/{id} {
+      allow create: if canCreateRow(id) && newRow(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name','order','sectionId','createdBy','createdAt','archived'])
+        && rowKey(request.resource.data.sectionId)
+        && getAfter(path('sections',request.resource.data.sectionId)).data.archived == false;
+      allow update: if editRow(request.resource.data);
+    }
+    match /statuses/{id} {
+      function own(d) {
+        return rowKey(d.itemId) && d.uid == request.auth.uid && id == d.itemId + '__' + request.auth.uid;
+      }
+      function status(d) {
+        let item = get(path('items',d.itemId)).data;
+        let section = get(path('sections',item.sectionId)).data;
+        return own(d) && d.keys().hasOnly(['itemId','uid','value','updatedAt','packed'])
+          && d.updatedAt == request.time && d.value in ['yes','no','maybe']
+          && !item.archived && !section.archived
+          && (!('packed' in d) || (d.packed == true && d.value == 'yes' && section.kind == 'packing'));
+      }
+      allow create: if member() && status(request.resource.data);
+      allow update: if member() && own(resource.data) && status(request.resource.data);
+      allow delete: if member() && own(resource.data);
+    }
+    match /notes/{id} {
+      function note(d) {
+        return d.keys().hasOnly(['date','authorUid','text','createdAt','updatedAt','archived'])
+          && date(d.date) && exists(path('days',d.date)) && text(d.text,1000)
+          && d.archived is bool && d.updatedAt == request.time;
+      }
+      allow create: if member() && rowKey(id) && note(request.resource.data)
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time && !request.resource.data.archived;
+      allow update: if member() && (resource.data.authorUid == request.auth.uid || admin())
+        && note(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','updatedAt','archived']);
+    }
+    match /places/{id} {
+      function place(d) {
+        return d.keys().hasOnly(['name','lon','lat','colorKey'])
+          && text(d.name,120) && d.lon is number && d.lon >= 102 && d.lon <= 110
+          && d.lat is number && d.lat >= 8 && d.lat <= 24
+          && d.colorKey is string && d.colorKey.matches('#[a-fA-F0-9]{6}');
+      }
+      allow create,update: if admin() && key(id) && id != 'external-west' && place(request.resource.data);
+    }
+    match /days/{id} {
+      function known(v) {
+        return key(v) && v != 'external-west' && existsAfter(path('places',v));
+      }
+      function stop(s) {
+        return s is map && s.keys().hasOnly(['placeId','role']) && known(s.placeId)
+          && s.role in ['primary','secondary','transit','future'];
+      }
+      function endpoint(l,k) {
+        return !(k in l) || (l[k] == 'external-west' && l.mode == 'flight') || known(l[k]);
+      }
+      function leg(l) {
+        return l is map && l.keys().hasOnly(['from','to','mode','phase','overnight','journey','confirmed','label'])
+          && l.mode in ['flight','train','bus','road','motorbike','boat','tram','unknown']
+          && l.confirmed is bool && (l.mode != 'unknown' || !l.confirmed)
+          && l.overnight is bool
+          && ((l.overnight && l.phase in ['depart','transit','arrive'] && key(l.journey))
+             || (!l.overnight && l.phase == 'sameDay' && !('journey' in l)))
+          && (!('label' in l) || text(l.label,120))
+          && endpoint(l,'from') && endpoint(l,'to')
+          && (('from' in l && 'to' in l && l.from != l.to) || (!l.confirmed && 'label' in l));
+      }
+      function valid(d) {
+        let s = d.stops;
+        let l = d.legs;
+        return d.keys().hasOnly(['date','label','stops','legs','uncertainty'])
+          && d.date == id && text(d.label,120)
+          && (!('uncertainty' in d) || text(d.uncertainty,120))
+          && s is list && s.size() <= 4 && l is list && l.size() <= 4
+          && (s.size()<1 || stop(s[0])) && (s.size()<2 || stop(s[1]))
+          && (s.size()<3 || stop(s[2])) && (s.size()<4 || stop(s[3]))
+          && (l.size()<1 || leg(l[0])) && (l.size()<2 || leg(l[1]))
+          && (l.size()<3 || leg(l[2])) && (l.size()<4 || leg(l[3]));
+      }
+      allow create,update: if admin() && date(id) && valid(request.resource.data);
+    }
+  }
+}

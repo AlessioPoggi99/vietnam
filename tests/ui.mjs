@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+import { provision, sample } from "./emulator.mjs";
+import { dates } from "../src/model.ts";
+process.env.VITE_FIREBASE_EMULATORS = "true";
+const [admin, member] = await provision();
+const server = await createServer({ server: { host: "127.0.0.1" } });
+await server.listen();
+const browser = await chromium.launch();
+const errors = [];
+async function login(account) {
+  const page = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.goto(server.resolvedUrls.local[0] + "#viaggio/" + dates[0]);
+  await page.getByLabel("Nome utente").fill(account.email.split("@")[0]);
+  await page.getByLabel("Password").fill(account.password);
+  await page.getByText("Accedi").click();
+  await page.waitForSelector("#trip");
+  return page;
+}
+try {
+  const p = await login(admin);
+  const click = (s) => p.locator(s).first().click();
+  const key = (k) => p.keyboard.press(k);
+  await click("#account");
+  const file = "itinerary.seed.json";
+  await p.locator("dialog input").setInputFiles(
+    fs.existsSync(file)
+      ? file
+      : {
+          name: "input.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(sample)),
+        },
+  );
+  await p.getByText("18 giornate importate").waitFor();
+  await click("#seed");
+  await p.locator("#feedback").filter({ hasText: "Salvato" }).waitFor();
+  await key("Escape");
+  const cdp = await p.context().newCDPSession(p);
+  async function swipe(left) {
+    const from = left ? 290 : 100;
+    const to = left ? 100 : 290;
+    const touch = (type, x) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: x == null ? [] : [{ x, y: 260 }],
+      });
+    await touch("touchStart", from);
+    await touch("touchMove", (from + to) / 2);
+    await touch("touchMove", to);
+    await touch("touchEnd");
+    await p.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+  }
+  await swipe(true);
+  await p.waitForSelector("#packing");
+  await swipe(true);
+  assert.ok(p.url().endsWith("#checklist"));
+  await swipe(false);
+  await p.waitForSelector("#trip");
+  assert.ok(p.url().endsWith(dates[0]));
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [768, 1024],
+    [844, 390],
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height });
+    const nav = await p.locator("nav").boundingBox();
+    const tabs = await p
+      .locator("nav a")
+      .evaluateAll((links) =>
+        links.map((a) => a.getBoundingClientRect().width),
+      );
+    assert.ok(Math.abs(tabs[0] - tabs[1]) < 1);
+    assert.ok(Math.abs(nav.x + nav.width / 2 - width / 2) < 1);
+    assert.equal(
+      await p.locator("header h1").innerText(),
+      width <= 700 ? "" : "Vietnam",
+    );
+    assert.ok(await p.locator("header h1 svg").isVisible());
+    for (const date of dates) {
+      await p.evaluate((date) => (location.hash = "viaggio/" + date), date);
+      await p.waitForFunction(
+        (n) =>
+          Number(document.querySelector("[aria-current=date]")?.dataset.n) ===
+          n,
+        Number(date.slice(-2)),
+      );
+      await p.evaluate(() =>
+        document.getAnimations().forEach((a) => a.finish()),
+      );
+      const box = await p.locator("[aria-current=date]").boundingBox();
+      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1);
+      assert.equal(
+        await p.locator("#selector > button").first().isDisabled(),
+        date === dates[0],
+      );
+      assert.equal(
+        await p.locator("#selector > button").last().isDisabled(),
+        date === dates.at(-1),
+      );
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+    await click('a[href="#checklist"]');
+    await p.waitForSelector(".cell");
+    assert.equal(
+      await p
+        .locator("#progress")
+        .evaluate((el) => getComputedStyle(el).textAlign),
+      "center",
+    );
+    assert.equal(await p.locator(".mine small").first().innerText(), "Tu");
+    assert.equal(
+      await p.locator("tbody tr:first-child").first().locator("td").count(),
+      3,
+    );
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await click("nav a");
+    await p.waitForSelector("#trip");
+  }
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.locator("[aria-current=date]").focus();
+  await key("ArrowLeft");
+  await p.waitForURL("**/#viaggio/" + dates[16]);
+  await p.goBack();
+  await p.waitForURL("**/#viaggio/" + dates[17]);
+  await p.goForward();
+  await p.reload();
+  await p.waitForSelector("#trip");
+  const q = await login(member);
+  await q.locator("#account").click();
+  assert.equal(await q.locator("#import,#seed").count(), 0);
+  await q.locator("dialog #exit").waitFor();
+  assert.equal(await q.locator("dialog h2").innerText(), "Account");
+  await q.keyboard.press("Escape");
+  await q.evaluate((date) => (location.hash = "viaggio/" + date), dates[16]);
+  await Promise.all(
+    [p, q].map(async (page, i) => {
+      await page.locator("#notes").click();
+      await page.locator("#note").fill("<img src=x> " + i);
+      await page.locator("#compose .primary").click();
+      await page.locator("#entries article").nth(1).waitFor();
+      assert.equal(await page.locator("#entries img").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.locator('a[href="#checklist"]').click();
+    }),
+  );
+  await p.locator("#groups .add").first().click();
+  const input = p.locator("#groups input:visible");
+  await input.fill("Test");
+  await q.locator(".cell").first().click();
+  await q.locator("[data-value=maybe]").click();
+  await p.waitForSelector("td span .maybe");
+  assert.equal(await input.inputValue(), "Test");
+  await input.press("Enter");
+  await p.getByText("Test", { exact: true }).waitFor();
+  for (const value of ["yes", "packed", "no", "maybe", "unset"]) {
+    await click(".cell");
+    await click("[data-value=" + value + "]");
+    await p
+      .locator(".cell")
+      .first()
+      .locator("." + value)
+      .waitFor();
+  }
+  await click(".pre .cell");
+  await click("[data-value=yes]");
+  await click('[data-filter="2"]');
+  assert.equal(await p.locator(".pre").count(), 0);
+  await click('[data-filter="0"]');
+  await p.getByText("Test", { exact: true }).click();
+  await p.locator("#edit input").fill("Nuovo");
+  await click("#edit .primary");
+  await p.getByText("Nuovo", { exact: true }).click();
+  await click("#edit .plain");
+  await p.getByText("Nuovo", { exact: true }).waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  await server.close();
+}

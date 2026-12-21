@@ -1,0 +1,66 @@
+# Dipendenze, build e pacchetti locali
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+release/
+*.zip
+
+# File del viaggio e copie private
+AGENTS.md
+DESIGN.md
+[Ii][Tt][Ii][Nn][Ee][Rr][Aa][Rr][Yy]*
+*.[pP][dD][fF]
+private/
+backups/
+*.bak
+
+# Configurazioni locali e credenziali
+.env*
+!/.env.example
+*.local
+.npmrc
+.aws/
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*firebase-adminsdk*.json
+*[sS]ervice[-_][aA]ccount*.json
+*[sS]ervice[Aa]ccount*.json
+*credentials*.json
+client_secret*.json
+
+# Firebase CLI e dati degli emulatori
+.firebase/
+.firebaserc
+firebase-export*/
+emulator-data/
+emulator-export*/
+firestore_export/
+auth_export/
+firebase-export-metadata.json
+*-debug.log*
+
+# Log e risultati dei test (possono contenere dati privati)
+*.log
+logs/
+coverage/
+.nyc_output/
+playwright-report/
+blob-report/
+test-results/
+playwright/.cache/
+*.har
+
+# Editor e strumenti locali
+.vscode/
+.idea/
+.codex/
+.agents/
+*.swp
+*~
+.DS_Store
+Thumbs.db

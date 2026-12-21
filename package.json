@@ -1,0 +1,26 @@
+{
+  "name": "vietnam",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/model.test.mjs",
+    "test:rules": "firebase emulators:exec --only auth,firestore --project demo-vietnam \"node tests/rules.mjs\"",
+    "test:ui": "firebase emulators:exec --only auth,firestore --project demo-vietnam \"node tests/ui.mjs\"",
+    "emulators": "firebase emulators:exec --only auth,firestore --project demo-vietnam \"node tests/local.mjs\"",
+    "demo": "vite --mode demo"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "playwright": "^1.65.2",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  }
+}
