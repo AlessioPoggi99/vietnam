@@ -26,7 +26,7 @@ async function login(account) {
   await page.getByText("Accedi").click();
   await page.waitForSelector("#trip");
   await page.waitForSelector("dialog[open] #welcome");
-  assert.match(await page.locator("#welcome").innerText(), /swipe*centro/);
+  assert.match(await page.locator("#welcome").innerText(), /swipe.*centro/);
   await page.waitForSelector("#home-install");
   assert.equal(await page.locator("#add-home").innerText(), "Aggiungi");
   await page.locator("#welcome .close").click();
