@@ -47,7 +47,7 @@ function login(db: Store) {
     return;
   }
   screen(
-    `<p>Inserisci il nome utente e la password ricevuti da chi organizza il viaggio.</p><form><label>Nome utente<input autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input autocomplete="current-password" type="password" required></label><button class="primary">Accedi</button></form><small>${local ? "Ambiente locale · Emulatori" : ""}</small>`,
+    `<p>Inserisci il nome utente e la password che hai ricevuto.</p><form><label>Nome utente<input autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input autocomplete="current-password" type="password" required></label><button class="primary">Accedi</button></form><small>${local ? "Ambiente locale · Emulatori" : ""}</small>`,
   );
   $("form").onsubmit = async (e) => {
     e.preventDefault();
