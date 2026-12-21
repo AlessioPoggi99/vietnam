@@ -45,6 +45,12 @@ function days() {
     focused = selector.contains(document.activeElement);
   const count =
     innerWidth < 360 ? 1 : innerWidth < 560 ? 2 : innerWidth < 760 ? 3 : 4;
+  // A map resize or a Firestore snapshot need not replace the focused button.
+  if (
+    previous === n &&
+    selector.querySelectorAll("div button").length === 2 * count + 1
+  )
+    return;
   selector.innerHTML =
     arrow("left", "Giorno precedente", n - 1) +
     "<div>" +

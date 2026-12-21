@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Vietnam</title>
+  <defs>
+    <linearGradient id="glass" x2="0.35" y2="1">
+      <stop stop-color="#253338"/>
+      <stop offset=".58" stop-color="#121419"/>
+      <stop offset="1" stop-color="#090a0c"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#c5f7e5"/>
+      <stop offset=".52" stop-color="#82debb"/>
+      <stop offset="1" stop-color="#56bda0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#glass)"/>
+  <g transform="translate(256 256) scale(16) translate(-12 -12.5)">
+    <path d="M2 4l10 17L22 4 12 10 2 4Zm10 6v11" fill="none" stroke="url(#mint)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

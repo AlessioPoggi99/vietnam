@@ -94,17 +94,46 @@ try {
     assert.ok(await p.locator("header h1 svg").isVisible());
     for (const date of dates) {
       await p.evaluate((date) => (location.hash = "viaggio/" + date), date);
-      await p.waitForFunction(
-        (n) =>
-          Number(document.querySelector("[aria-current=date]")?.dataset.n) ===
-          n,
-        Number(date.slice(-2)),
+      // Resolve and measure the same visible button in one browser frame.
+      const context = `${date} at ${width}×${height}`;
+      const sample = await p
+        .waitForFunction(
+          ({ day, width }) => {
+            const trip = document.querySelector("#trip:not([hidden])");
+            const button = trip?.querySelector(
+              '#selector button[aria-current="date"]',
+            );
+            if (
+              !button ||
+              Number(button.dataset.n) !== day ||
+              innerWidth !== width
+            )
+              return false;
+            if (trip.getAnimations().some((a) => a.playState === "running"))
+              return false;
+            const rect = button.getBoundingClientRect();
+            if (
+              !rect.width ||
+              !rect.height ||
+              getComputedStyle(button).visibility !== "visible"
+            )
+              return false;
+            return { center: rect.left + rect.width / 2 };
+          },
+          { day: Number(date.slice(-2)), width },
+          { timeout: 5000 },
+        )
+        .catch((error) => {
+          throw new Error(`Selected day not visible: ${context}, ${p.url()}`, {
+            cause: error,
+          });
+        });
+      const { center } = await sample.jsonValue();
+      await sample.dispose();
+      assert.ok(
+        Math.abs(center - width / 2) < 1,
+        `${context}: center ${center}, expected ${width / 2}`,
       );
-      await p.evaluate(() =>
-        document.getAnimations().forEach((a) => a.finish()),
-      );
-      const box = await p.locator("[aria-current=date]").boundingBox();
-      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1);
       assert.equal(
         await p.locator("#selector > button").first().isDisabled(),
         date === dates[0],

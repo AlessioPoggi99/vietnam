@@ -100,3 +100,9 @@ Se il repository esiste già con una cronologia, clonarlo e copiare i sorgenti n
 ## Geografia
 
 Il file `src/assets/vietnam.geojson` contiene la sola geometria MultiPolygon del paese VNM estratta da [Natural Earth Admin 0 Countries 1:50m](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson), [pubblico dominio](https://www.naturalearthdata.com/about/terms-of-use/). Sono conservati tutti gli otto poligoni della fonte. La proiezione cilindrica equidistante ha parallelo standard 16° N e scala uniforme. Le coordinate del seed privato sono riferimenti geografici da [GeoNames](https://www.geonames.org/) (CC BY 4.0) e [Mapcarta](https://mapcarta.com/) con dati [OpenStreetMap](https://www.openstreetmap.org/copyright). Le linee sono schemi tra punti, senza GPS, geocoding live o indicazioni stradali. I riferimenti regionali non individuano pernottamenti.
+
+## Apertura dalla schermata Home
+
+Dopo la pubblicazione via HTTPS aprire il sito su telefono. Su iPhone usare Safari → Condividi → Aggiungi alla schermata Home e attivare «Apri come app web» se disponibile. Su Android usare Chrome → menu ⋮ → Installa e crea scorciatoia → Installa. Le diciture dipendono dalla versione del browser.
+
+Avviare Vietnam dall’icona sulla Home per usare la finestra autonoma. Un normale link può continuare ad aprirsi nel browser. Il manifest mantiene avvio e ambito nella stessa sottocartella di GitHub Pages. L’accesso e la sincronizzazione richiedono ancora la connessione. Se era già presente una scorciatoia con la vecchia icona, rimuoverla e aggiungerla nuovamente dopo il deploy.

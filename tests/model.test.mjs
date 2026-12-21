@@ -218,3 +218,40 @@ test("treno notturno schematico con sola destinazione", () => {
     );
   }
 });
+
+test("manifest standalone, tema scuro e icone sotto il percorso Pages", () => {
+  const base = new URL("https://example.invalid/vietnam/");
+  const html = readFileSync("index.html", "utf8").replace(/\s+/g, " ");
+  const link = html.match(/rel="manifest" href="([^"]+)"/)[1];
+  const manifestURL = new URL(link, base);
+  const manifest = JSON.parse(readFileSync("public/" + link, "utf8"));
+  assert.equal(manifest.display, "standalone");
+  assert.equal(new URL(manifest.start_url, manifestURL).href, base.href);
+  assert.equal(new URL(manifest.scope, manifestURL).href, base.href);
+  assert.equal(manifest.theme_color, "#090a0c");
+  assert.ok(
+    html.includes('name="theme-color" content="' + manifest.theme_color + '"'),
+  );
+  const checkPNG = (src, size) => {
+    const data = readFileSync("public/" + src);
+    assert.equal(data.toString("hex", 0, 8), "89504e470d0a1a0a");
+    assert.equal(data.readUInt32BE(16), size);
+    assert.equal(data.readUInt32BE(20), size);
+  };
+  for (const [size, purpose] of [
+    [192, "any"],
+    [512, "any"],
+    [512, "maskable"],
+  ]) {
+    const icon = manifest.icons.find(
+      (icon) => icon.sizes === size + "x" + size && icon.purpose === purpose,
+    );
+    assert.ok(new URL(icon.src, manifestURL).href.startsWith(base.href));
+    checkPNG(icon.src, size);
+  }
+  checkPNG(html.match(/rel="apple-touch-icon"[^>]*href="([^"]+)"/)[1], 180);
+  checkPNG(
+    html.match(/rel="icon" type="image\/png"[^>]*href="([^"]+)"/)[1],
+    32,
+  );
+});
