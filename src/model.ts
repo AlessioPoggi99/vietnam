@@ -3,11 +3,20 @@ export const dates = Array.from(
   { length: 18 },
   (_, i) => "2027-01-" + String(i + 9).padStart(2, "0"),
 );
+const vietnamDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Ho_Chi_Minh",
+});
 export function today(time = new Date()) {
-  const date = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(time);
+  const date = vietnamDate.format(time);
   return date < dates[0] ? dates[0] : date > dates[17] ? dates[17] : date;
+}
+export function departureNote(time = new Date()) {
+  const date = vietnamDate.format(time);
+  const days = (Date.parse(dates[0]) - Date.parse(date)) / 86_400_000;
+  if (days > 1) return `Mancano ${days} giorni alla partenza! 🇻🇳`;
+  if (days === 1) return "Domani si parte! 🇻🇳";
+  if (days === 0) return "Readyyy! 🇻🇳";
+  return "Qui è iniziato tutto! 🇻🇳";
 }
 export const west = "external-west";
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);

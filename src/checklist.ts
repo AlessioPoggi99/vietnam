@@ -1,4 +1,5 @@
 import { packing } from "./seed.ts";
+import { linkify } from "./escape.ts";
 import type { Change } from "./firebase.ts";
 import { sorted, type Section, type Status } from "./model.ts";
 import {
@@ -24,26 +25,17 @@ const marks = {
   unset: "–",
 };
 type Choice = keyof typeof marks;
-function labels(pre: boolean): Partial<Record<Choice, string>> {
-  return pre
-    ? {
-        yes: "Pronto/fatto",
-        no: "Non necessario",
-        maybe: "Da verificare",
-        unset: "Non impostato",
-      }
-    : {
-        yes: "Porto",
-        packed: "In valigia",
-        no: "Non porto",
-        maybe: "Da decidere",
-        unset: "Non impostato",
-      };
-}
-function legend(pre: boolean) {
+const labels: Record<Choice, string> = {
+  yes: "Porto/Fatto",
+  packed: "In valigia",
+  no: "Non porto",
+  maybe: "Da decidere",
+  unset: "Non impostato",
+};
+function legend() {
   return (
     '<div class="legend">' +
-    Object.entries(labels(pre))
+    Object.entries(labels)
       .map(
         ([key, title]) =>
           `<span><i class="${key}">${marks[key as Choice]}</i>${title}</span>`,
@@ -52,7 +44,7 @@ function legend(pre: boolean) {
     "</div>"
   );
 }
-export const checklist = `<section id="packing" hidden><div id="progress"></div><div class="filters">${["Tutti", "Da valutare", "Porto"].map((l, i) => `<button data-filter="${i}">${l}</button>`).join("")}</div>${legend(false)}<div id="groups"></div><div id="add"></div></section>`;
+export const checklist = `<section id="packing" hidden><div id="progress"></div><div class="filters">${["Tutti", "Da valutare", "Porto"].map((l, i) => `<button data-filter="${i}">${l}</button>`).join("")}</div>${legend()}<div id="groups"></div><div id="add"></div></section>`;
 let filter = 0;
 function choice(value?: Status): Choice {
   return value?.packed ? "packed" : (value?.value ?? "unset");
@@ -65,9 +57,17 @@ function active(id: string) {
 function form(id: string) {
   return `<form data-section="${esc(id)}" hidden><input aria-label="Nome ${id ? "elemento" : "sezione"}" placeholder="Nome ${id ? "elemento" : "sezione"}" required maxlength="100"><button class="primary">Aggiungi</button><button type="button" class="plain" aria-label="Annulla">${icon("close")}</button></form><button class="plain add">${icon("plus")} Aggiungi ${id ? "elemento" : "sezione"}</button>`;
 }
+function itemName(id: string, name: string, editable: boolean) {
+  const html = linkify(name);
+  if (!editable) return html;
+  const action = `data-item data-row="${esc(id)}"`;
+  // Keep the edit control separate from any links in the item.
+  if (html.includes("<a "))
+    return `<div class="name linked"><span>${html}</span><button class="plain" ${action} aria-label="Gestisci ${esc(name)}">${icon("edit")}</button></div>`;
+  return `<button class="plain name" ${action}>${html} ${icon("edit")}</button>`;
+}
 function section(id: string, row: Section) {
-  const pre = row.kind === "predeparture",
-    members = sorted(state.members);
+  const members = sorted(state.members);
   const edit = (k: string, name: string) =>
     `<button class="plain" data-row="${esc(k)}" aria-label="Gestisci ${esc(name)}">${icon("edit")}</button>`;
   const rows = active(id)
@@ -78,11 +78,11 @@ function section(id: string, row: Section) {
         (filter === 2 && own !== "yes")
       )
         return "";
-      return `<tr><th scope="row">${can(item.createdBy) ? `<button class="plain name" data-item data-row="${esc(k)}">${esc(item.name)} ${icon("edit")}</button>` : esc(item.name)}</th>${members
+      return `<tr><th scope="row">${itemName(k, item.name, can(item.createdBy))}</th>${members
         .map(([user, m]) => {
           const status = choice(state.statuses[k + "__" + user]);
           const title = esc(
-            [m.displayName, item.name, labels(pre)[status]].join(", "),
+            [m.displayName, item.name, labels[status]].join(", "),
           );
           const mark = `<i class="${status}">${marks[status]}</i>`;
           return `<td>${user === uid ? `<button class="plain cell" data-choice="${esc(k)}" aria-label="${title}">${mark}</button>` : `<span role="img" aria-label="${title}">${mark}</span>`}</td>`;
@@ -90,36 +90,33 @@ function section(id: string, row: Section) {
         .join("")}</tr>`;
     })
     .join("");
-  return `<div class="head"><h2>${esc(row.name)}</h2>${can(row.createdBy) ? edit(id, row.name) : ""}</div>${pre ? legend(true) : ""}
+  return `<div class="head"><h2>${linkify(row.name)}</h2>${can(row.createdBy) ? edit(id, row.name) : ""}</div>
  <table aria-label="${esc(row.name)}"><thead><tr><th scope="col">Elemento</th>${members.map(([k, m]) => `<th scope="col" class="${k === uid ? "mine" : ""}">${esc(m.displayName)}${k === uid ? "<small>Tu</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${rows ? "" : "<p>Nessun elemento</p>"}`;
 }
 const rendered = new WeakMap<Element, string>();
 export function renderList() {
   const groups = $("#groups");
   const sections = sorted(state.sections).filter(([, s]) => !s.archived);
-  const counters = [
-    [0, 0],
-    [0, 0],
-  ];
+  const important = { label: "Importanti", decided: 0, total: 0 };
+  const luggage = { label: "Bagaglio", decided: 0, total: 0 };
   let index = 0;
   const focus = document.activeElement as HTMLElement;
   const focusKey = focus?.dataset.choice ?? focus?.dataset.row;
   for (const [id, s] of sections) {
-    const pre = s.kind === "predeparture";
-    const counts = counters[Number(pre)];
+    // A rename must not move the original Importanti section into Bagaglio.
+    const counter = id === "base-0" ? important : luggage;
     for (const [k] of active(id)) {
-      counts[1]++;
+      counter.total++;
       if (["yes", "no"].includes(state.statuses[k + "__" + uid]?.value))
-        counts[0]++;
+        counter.decided++;
     }
-    if (pre && filter === 2) continue;
     let node = Array.from(groups.children).find(
       (el) => el.id === "group-" + id,
     );
     if (!node) {
       node = document.createElement("section");
       node.id = "group-" + id;
-      node.className = "panel" + (pre ? " pre" : "");
+      node.className = "panel";
       node.innerHTML = "<div></div>" + form(id);
     }
     if (groups.children[index] !== node)
@@ -142,10 +139,10 @@ export function renderList() {
           '"]',
       )
       ?.focus({ preventScroll: true });
-  $("#progress").innerHTML = counters
+  $("#progress").innerHTML = [important, luggage]
     .map(
-      ([n, total], i) =>
-        `<div><strong>${n}<small> / ${total}</small></strong>${i ? "Controlli fatti o non necessari" : "Scelte decise"}<progress value="${n}" max="${total || 1}"></progress></div>`,
+      ({ label, decided, total }) =>
+        `<div><strong>${decided}<small> / ${total}</small></strong>${label}<progress aria-label="${label}, scelte decise" value="${decided}" max="${total || 1}"></progress></div>`,
     )
     .join("");
   document
@@ -159,12 +156,11 @@ export function renderList() {
 }
 function picker(k: string) {
   const item = state.items[k],
-    pre = state.sections[item.sectionId].kind === "predeparture",
     id = k + "__" + uid;
   const current = choice(state.statuses[id]);
   modal(
     `<div class="head"><h2>${esc(item.name)}</h2>${close}</div><div id="picker">${Object.entries(
-      labels(pre),
+      labels,
     )
       .map(
         ([key, title]) =>
@@ -319,7 +315,8 @@ export function initialChanges(uid: string, stamp: unknown) {
   const changes: Change[] = [];
   const base = { createdBy: uid, createdAt: stamp, archived: false };
   packing.forEach(({ name, items }, order) => {
-    const sectionId = "base-" + order;
+    // Keep existing seed IDs. The retired predeparture section used base-1.
+    const sectionId = "base-" + (order === 0 ? 0 : order + 1);
     changes.push({
       id: sectionId,
       table: "sections",
@@ -327,7 +324,7 @@ export function initialChanges(uid: string, stamp: unknown) {
         ...base,
         order,
         name,
-        kind: order === 1 ? "predeparture" : "packing",
+        kind: "packing",
       },
     });
     items.forEach((name, i) =>

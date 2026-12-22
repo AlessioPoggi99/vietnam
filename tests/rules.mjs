@@ -55,6 +55,22 @@ test("permessi Firestore con quattro identità locali", async () => {
     ["items/base-0-0", { ...row, createdBy: admin.uid, sectionId: "base-0" }],
   ]);
   await deny(b, "sections/base-1", { ...row, kind: "predeparture" });
+  const legacy = { ...row, createdBy: admin.uid, kind: "predeparture" };
+  await deny(admin, "sections/base-1", legacy);
+  // Simulate a section saved by the old seed.
+  await write("owner", [
+    ["sections/base-1", legacy],
+    ["items/base-1-0", { ...row, createdBy: admin.uid, sectionId: "base-1" }],
+  ]);
+  const packed = {
+    itemId: "base-1-0",
+    uid: b.uid,
+    value: "yes",
+    packed: true,
+    updatedAt: stamp,
+  };
+  await write(b.token, [["statuses/base-1-0__" + b.uid, packed]]);
+  await deny(c, "statuses/base-1-0__" + b.uid, packed);
   await deny(b, "items/three", { ...row, sectionId: "absent" });
   await deny(c, "items/two", { ...row, name: "Altro", sectionId: "one" });
   await deny(b, "items/two", { ...row, sectionId: "other" });

@@ -43,8 +43,7 @@ service cloud.firestore {
     match /sections/{id} {
       allow create: if canCreateRow(id) && newRow(request.resource.data)
         && request.resource.data.keys().hasOnly(['name','order','kind','createdBy','createdAt','archived'])
-        && ((request.resource.data.kind == 'packing' && id != 'base-1')
-          || (request.resource.data.kind == 'predeparture' && id == 'base-1' && admin()));
+        && request.resource.data.kind == 'packing' && id != 'base-1';
       allow update: if editRow(request.resource.data);
     }
     match /items/{id} {
@@ -64,7 +63,7 @@ service cloud.firestore {
         return own(d) && d.keys().hasOnly(['itemId','uid','value','updatedAt','packed'])
           && d.updatedAt == request.time && d.value in ['yes','no','maybe']
           && !item.archived && !section.archived
-          && (!('packed' in d) || (d.packed == true && d.value == 'yes' && section.kind == 'packing'));
+          && (!('packed' in d) || (d.packed == true && d.value == 'yes'));
       }
       allow create: if member() && status(request.resource.data);
       allow update: if member() && own(resource.data) && status(request.resource.data);

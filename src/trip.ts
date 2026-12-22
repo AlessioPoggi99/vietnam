@@ -1,5 +1,6 @@
 import raw from "./assets/vietnam.geojson?raw";
-import { dates, west, type Day } from "./model.ts";
+import { linkify } from "./escape.ts";
+import { dates, departureNote, west, type Day } from "./model.ts";
 import { renderMap, modes, phases, stroke } from "./map.ts";
 import {
   $,
@@ -146,15 +147,20 @@ export function bindTrip() {
     }
   };
   $("#notes").onclick = openNotes;
+  let resizeFrame = 0;
   const observer = new ResizeObserver(() => {
-    if (!$("#trip").hidden) {
+    // Apply layout changes after the browser finishes delivering resize events.
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      if ($("#trip").hidden) return;
       map($("#map"), state.days[date], state.places);
       days();
-    }
+    });
   });
   observer.observe($("#map"));
   return () => {
     observer.disconnect();
+    cancelAnimationFrame(resizeFrame);
     drafts.clear();
     previous = 0;
   };
@@ -163,8 +169,22 @@ const drafts = new Map<string, { text: string; id: string }>();
 function openNotes() {
   const key = date;
   const draft = drafts.get(key) ?? { text: "", id: "" };
-  modal(`<div class="head"><h2>Note · ${format(previous)}</h2>${close}</div><div id="entries"></div>
+  modal(`<div class="head"><h2>Note · ${format(previous)}</h2>${close}</div>
+ ${key === dates[0] ? '<article><small>Ale</small><p id="countdown" aria-live="polite"></p></article>' : ""}
+ <div id="entries"></div>
  <form id="compose"><label for="note">Nota condivisa</label><textarea id="note" required maxlength="1000" rows="4"></textarea><div class="actions"><button type="button" class="plain">Annulla</button><button class="primary">Aggiungi</button></div></form>`);
+  if (key === dates[0]) {
+    const countdown = $("#countdown");
+    const refresh = () => {
+      const message = departureNote();
+      if (countdown.textContent !== message) countdown.textContent = message;
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    dialog.addEventListener("close", () => clearInterval(timer), {
+      once: true,
+    });
+  }
   const input = $<HTMLTextAreaElement>("#note"),
     submit = $<HTMLButtonElement>("#compose .primary");
   function fill(id = "", text = "") {
@@ -255,13 +275,14 @@ export function updateNotes() {
         (x.createdAt?.seconds ?? Infinity) -
           (y.createdAt?.seconds ?? Infinity) || a.localeCompare(b),
     );
-  $("#notes span").textContent = String(notes.length);
+  const count = notes.length + Number(date === dates[0] && !!state.days[date]);
+  $("#notes span").textContent = String(count);
   if (!dialog.open || !$("#entries")) return;
   $("#entries").innerHTML =
     notes
       .map(
         ([id, n]) =>
-          `<article><small>${esc(state.members[n.authorUid]?.displayName ?? "")} · ${n.createdAt ? new Date(n.createdAt.seconds * 1000).toLocaleDateString("it-IT") : "In attesa"}</small><p>${esc(n.text)}</p>${can(n.authorUid) ? `<button class="plain" data-edit data-id="${esc(id)}">Modifica</button><button class="plain" data-id="${esc(id)}">Archivia</button>` : ""}</article>`,
+          `<article><small>${esc(state.members[n.authorUid]?.displayName ?? "")} · ${n.createdAt ? new Date(n.createdAt.seconds * 1000).toLocaleDateString("it-IT") : "In attesa"}</small><p>${linkify(n.text)}</p>${can(n.authorUid) ? `<button class="plain" data-edit data-id="${esc(id)}">Modifica</button><button class="plain" data-id="${esc(id)}">Archivia</button>` : ""}</article>`,
       )
-      .join("") || "<p>Nessuna nota per questo giorno.</p>";
+      .join("") || (count ? "" : "<p>Nessuna nota per questo giorno.</p>");
 }

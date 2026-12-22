@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dates, today, itinerary, sorted } from "../src/model.ts";
+import {
+  dates,
+  departureNote,
+  today,
+  itinerary,
+  sorted,
+} from "../src/model.ts";
 import { packing } from "../src/seed.ts";
 test("18 date civili e limiti in Asia/Ho_Chi_Minh", () => {
   assert.equal(dates.length, 18);
@@ -17,10 +23,25 @@ test("18 date civili e limiti in Asia/Ho_Chi_Minh", () => {
   ])
     assert.equal(today(new Date(at)), dates[n]);
 });
+test("nota di partenza a mezzanotte in Vietnam", () => {
+  for (const [at, message] of [
+    ["2026-12-22T12:00:00Z", "Mancano 18 giorni alla partenza! 🇻🇳"],
+    ["2027-01-08T16:59:59Z", "Domani si parte! 🇻🇳"],
+    ["2027-01-08T17:00:00Z", "Readyyy! 🇻🇳"],
+    ["2027-01-09T16:59:59Z", "Readyyy! 🇻🇳"],
+    ["2027-01-09T17:00:00Z", "Qui è iniziato tutto! 🇻🇳"],
+  ])
+    assert.equal(departureNote(new Date(at)), message);
+});
 test("categorie e ordine indipendente dalla lingua", () => {
-  assert.equal(packing.length, 9);
-  assert.equal(packing[1].items.length, 12);
-  assert.equal(packing.flatMap((x) => x.items).length, 64);
+  assert.equal(new Set(packing.map((s) => s.name)).size, packing.length);
+  assert.equal(packing[0].name, "Importanti");
+  assert.equal(packing[1].name, "Elettronica");
+  for (const { items } of packing) {
+    assert.ok(items.length > 0);
+    assert.equal(new Set(items).size, items.length);
+    for (const item of items) assert.ok(item.trim() && item.length <= 100);
+  }
   assert.deepEqual(
     sorted({ b: { order: 1 }, a: { order: 1 }, z: { order: 0 } }).map(
       ([k]) => k,
@@ -108,9 +129,34 @@ test(
   },
 );
 import { renderMap } from "../src/map.ts";
-import { esc } from "../src/escape.ts";
+import { esc, linkify } from "../src/escape.ts";
 test("escaping del testo utente", () =>
   assert.equal(esc('<img src="x">&'), "&lt;img src=&quot;x&quot;&gt;&amp;"));
+test("link nelle note e nelle voci, parentesi e punteggiatura", () => {
+  const text =
+    "Modulo (https://example.org/a_(b)?x=1&y=2).\nVedi www.example.net, http://example.it!";
+  const html = linkify(text);
+  assert.equal(html.replace(/<[^>]+>/g, ""), esc(text));
+  assert.deepEqual(
+    [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
+    [
+      "https://example.org/a_(b)?x=1&amp;y=2",
+      "https://www.example.net/",
+      "http://example.it/",
+    ],
+  );
+  assert.equal(
+    (html.match(/target="_blank" rel="noopener noreferrer"/g) ?? []).length,
+    3,
+  );
+});
+test("i link non attivano HTML, credenziali o protocolli non web", () => {
+  const text =
+    "<img src=x> javascript:alert(1) data:text/html,test https://user:pass@example.org https://";
+  assert.equal(linkify(text), esc(text));
+  const html = linkify('https://example.org/" onclick="alert(1)"><script>');
+  assert.doesNotMatch(html, /<script>| onclick="/);
+});
 test("SVG a dimensioni reali, sagoma stabile e sole tratte disegnabili", () => {
   const geo = JSON.parse(readFileSync("src/assets/vietnam.geojson"));
   const { days, places } = existsSync(file)

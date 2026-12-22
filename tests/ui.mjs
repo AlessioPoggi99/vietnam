@@ -51,6 +51,13 @@ try {
   await click("#seed");
   await p.locator("#feedback").filter({ hasText: "Salvato" }).waitFor();
   await key("Escape");
+  await click("#notes");
+  assert.equal(
+    await p.locator("article:has(#countdown) small").innerText(),
+    "Ale",
+  );
+  assert.equal(await p.locator("#notes span").innerText(), "1");
+  await key("Escape");
   const cdp = await p.context().newCDPSession(p);
   async function swipe(left) {
     const from = left ? 290 : 100;
@@ -208,10 +215,18 @@ try {
   await Promise.all(
     [p, q].map(async (page, i) => {
       await page.locator("#notes").click();
-      await page.locator("#note").fill("<img src=x> " + i);
+      await page
+        .locator("#note")
+        .fill(`<img src=x> ${i} (https://example.org/nota).`);
       await page.locator("#compose .primary").click();
       await page.locator("#entries article").nth(1).waitFor();
       assert.equal(await page.locator("#entries img").count(), 0);
+      assert.equal(
+        await page
+          .locator('#entries a[href="https://example.org/nota"]')
+          .count(),
+        2,
+      );
       await page.keyboard.press("Escape");
       await page.locator('a[href="#checklist"]').click();
     }),
@@ -234,14 +249,47 @@ try {
       .locator("." + value)
       .waitFor();
   }
-  await click(".pre .cell");
-  await click("[data-value=yes]");
+  assert.equal(await p.locator("#packing .legend").count(), 1);
+  assert.match(await p.locator("#packing .legend").innerText(), /Porto\/Fatto/);
+  const progress = () =>
+    p
+      .locator("#progress progress")
+      .evaluateAll((nodes) => nodes.map((n) => n.value));
+  assert.deepEqual(await progress(), [0, 0]);
+  await click("#group-base-2 .cell");
+  await click("[data-value=packed]");
+  await p.waitForSelector("#group-base-2 .cell .packed");
+  assert.deepEqual(await progress(), [0, 1]);
+  await click("#group-base-0 .cell");
+  await click("[data-value=no]");
+  await p.waitForSelector("#group-base-0 .cell .no");
+  assert.deepEqual(await progress(), [1, 1]);
   await click('[data-filter="2"]');
-  assert.equal(await p.locator(".pre").count(), 0);
+  assert.deepEqual(await progress(), [1, 1]);
+  assert.equal(await p.locator("#group-base-2 .cell .packed").count(), 1);
   await click('[data-filter="0"]');
   await p.getByText("Test", { exact: true }).click();
+  const linkedName = "Modulo (https://example.org/modulo)";
+  await p.locator("#edit input").fill(linkedName);
+  await click("#edit .primary");
+  const link = '#groups a[href="https://example.org/modulo"]';
+  await q.waitForSelector(link);
+  await p
+    .context()
+    .route("https://example.org/modulo", (route) =>
+      route.fulfill({ body: "OK" }),
+    );
+  const opened = p.waitForEvent("popup");
+  await click(link);
+  const popup = await opened;
+  await popup.waitForURL("https://example.org/modulo");
+  await popup.close();
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  await p.getByRole("button", { name: "Gestisci " + linkedName }).click();
+  assert.equal(await p.locator("#edit input").inputValue(), linkedName);
   await p.locator("#edit input").fill("Nuovo");
   await click("#edit .primary");
+  await q.locator(link).waitFor({ state: "detached" });
   await p.getByText("Nuovo", { exact: true }).click();
   await click("#edit .plain");
   await p.getByText("Nuovo", { exact: true }).waitFor({ state: "detached" });
