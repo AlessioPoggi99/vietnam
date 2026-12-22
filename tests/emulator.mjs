@@ -93,9 +93,10 @@ export async function provision() {
 }
 export const sample = {
   places: { a: { name: "Punto A", lon: 105, lat: 18, colorKey: "#99c6ff" } },
-  days: dates.map((date) => ({
+  days: dates.map((date, index) => ({
     date,
     label: "Punto A",
+    ...(index === 0 ? {} : { activity: `Giorno <${index + 1}>` }),
     stops: [{ placeId: "a", role: "primary" }],
     legs: [],
   })),

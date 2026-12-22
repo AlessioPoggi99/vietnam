@@ -69,7 +69,13 @@ const fixture = {
 };
 test("validazione import e rifiuto dati incompleti o incoerenti", () => {
   itinerary.parse(fixture);
+  const withActivity = structuredClone(fixture);
+  withActivity.days[0].activity = "A".repeat(48);
+  itinerary.parse(withActivity);
   for (const invalidate of [
+    (x) => (x.days[0].activity = "   "),
+    (x) => (x.days[0].activity = "A".repeat(49)),
+    (x) => (x.days[0].activity = 5),
     (x) => x.days.pop(),
     (x) => x.days.reverse(),
     (x) => (x.days[0].date = dates[1]),

@@ -33,9 +33,11 @@ service cloud.firestore {
       return validRow(d) && d.createdBy == request.auth.uid
         && d.createdAt == request.time && !d.archived;
     }
-    function editRow(d) {
-      return member() && (resource.data.createdBy == request.auth.uid || admin())
-        && validRow(d) && d.diff(resource.data).affectedKeys().hasOnly(['archived','name']);
+    function editRow(d, seeded) {
+      let changed = d.diff(resource.data).affectedKeys();
+      return member() && validRow(d) && changed.hasOnly(['archived','name'])
+        && (resource.data.createdBy == request.auth.uid || admin()
+          || (seeded && !resource.data.archived && changed.hasOnly(['name'])));
     }
     match /{table}/{id} {
       allow read: if table in ['members','days','places','sections','items','statuses','notes'] && member();
@@ -44,14 +46,14 @@ service cloud.firestore {
       allow create: if canCreateRow(id) && newRow(request.resource.data)
         && request.resource.data.keys().hasOnly(['name','order','kind','createdBy','createdAt','archived'])
         && request.resource.data.kind == 'packing' && id != 'base-1';
-      allow update: if editRow(request.resource.data);
+      allow update: if editRow(request.resource.data, id.matches('base-[0-9]+'));
     }
     match /items/{id} {
       allow create: if canCreateRow(id) && newRow(request.resource.data)
         && request.resource.data.keys().hasOnly(['name','order','sectionId','createdBy','createdAt','archived'])
         && rowKey(request.resource.data.sectionId)
         && getAfter(path('sections',request.resource.data.sectionId)).data.archived == false;
-      allow update: if editRow(request.resource.data);
+      allow update: if editRow(request.resource.data, id.matches('base-[0-9]+-[0-9]+'));
     }
     match /statuses/{id} {
       function own(d) {
@@ -93,22 +95,23 @@ service cloud.firestore {
     }
     match /days/{id} {
       function known(v) {
-        return key(v) && v != 'external-west' && existsAfter(path('places',v));
+        return key(v) && v != 'external-west'
+          && existsAfter(/databases/$(database)/documents/trips/vietnam/places/$(v));
       }
       function stop(s) {
         return s is map && s.keys().hasOnly(['placeId','role']) && known(s.placeId)
           && s.role in ['primary','secondary','transit','future'];
       }
       function endpoint(l,k) {
-        return !(k in l) || (l[k] == 'external-west' && l.mode == 'flight') || known(l[k]);
+        return !(k in l) || (l[k] == 'external-west' ? l.mode == 'flight' : known(l[k]));
       }
       function leg(l) {
         return l is map && l.keys().hasOnly(['from','to','mode','phase','overnight','journey','confirmed','label'])
           && l.mode in ['flight','train','bus','road','motorbike','boat','tram','unknown']
           && l.confirmed is bool && (l.mode != 'unknown' || !l.confirmed)
-          && l.overnight is bool
-          && ((l.overnight && l.phase in ['depart','transit','arrive'] && key(l.journey))
-             || (!l.overnight && l.phase == 'sameDay' && !('journey' in l)))
+          && l.overnight is bool && (l.overnight
+              ? l.phase in ['depart','transit','arrive'] && key(l.journey)
+              : l.phase == 'sameDay' && !('journey' in l))
           && (!('label' in l) || text(l.label,120))
           && endpoint(l,'from') && endpoint(l,'to')
           && (('from' in l && 'to' in l && l.from != l.to) || (!l.confirmed && 'label' in l));
@@ -116,8 +119,9 @@ service cloud.firestore {
       function valid(d) {
         let s = d.stops;
         let l = d.legs;
-        return d.keys().hasOnly(['date','label','stops','legs','uncertainty'])
+        return d.keys().hasOnly(['date','label','activity','stops','legs','uncertainty'])
           && d.date == id && text(d.label,120)
+          && (!('activity' in d) || text(d.activity,48))
           && (!('uncertainty' in d) || text(d.uncertainty,120))
           && s is list && s.size() <= 4 && l is list && l.size() <= 4
           && (s.size()<1 || stop(s[0])) && (s.size()<2 || stop(s[1]))

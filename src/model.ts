@@ -59,6 +59,7 @@ const leg = z
 const day = z.strictObject({
   date: z.enum(dates),
   label,
+  activity: z.string().max(48).regex(/\S/).optional(),
   stops: z
     .array(
       z.strictObject({

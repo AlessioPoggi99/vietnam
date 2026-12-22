@@ -55,9 +55,13 @@ Gli indirizzi tecnici non ricevono email di verifica o recupero. In caso di smar
 
 L’iniziale in alto apre il pannello account con Esci. La dicitura «Tu» identifica la colonna modificabile.
 
+Tutti i membri possono rinominare le sezioni e le voci create da **Inizializza checklist**, anche nelle liste già esistenti. La modifica si sincronizza per tutti e conserva le scelte. Per le aggiunte manuali, anche dentro una sezione iniziale, la rinomina resta riservata al creatore e all’amministratore. Solo questi ultimi possono archiviare. Per attivare i nuovi permessi aggiornare le regole Firestore e l'app senza reinizializzare la checklist.
+
 Assegnare `admin` soltanto all’UID dell’organizzatore. I due utenti `member` possono inserire singole voci e sezioni. Le regole riservano all’amministratore la creazione dei documenti con prefisso `base-` usati per inizializzare la checklist e le scritture dei luoghi e delle giornate. Nell’anteprima locale si usa sempre un amministratore fittizio.
 
 ## Importazione e manutenzione
+
+Per ogni giornata, `label` indica le località e `activity` è il testo facoltativo sotto il titolo (massimo 48 caratteri). Le giornate senza attività restano compatibili. Per aggiungere le attività a un viaggio esistente, pubblicare le regole Firestore aggiornate, aggiornare l'app su Pages e reimportare il JSON privato da **Account → Importa itinerario**. Non serve svuotare il database.
 
 Il file è un oggetto con `places` (ID → oggetto) e `days` (18 giorni in ordine consecutivo). Lo schema esatto è in `src/model.ts`. Usare ID stabili minuscoli, coordinate decimali lon/lat verificate e `colorKey` in formato #RRGGBB. Massimo 20 luoghi, quattro riferimenti e quattro tratte per giornata. `external-west` rappresenta solo il bordo sinistro per i voli. Per ogni notte mantenere lo stesso `journey`, mezzo ed estremi nelle fasi `depart`, eventuale `transit` e `arrive`. Una destinazione futura non indica una visita. Se manca un punto, ometterlo nella tratta, usare `confirmed: false`, aggiungere una breve `label` e indicare l'incertezza. Il mezzo sconosciuto ha valore `unknown`.
 

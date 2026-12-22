@@ -17,6 +17,34 @@ test("permessi Firestore con quattro identità locali", async () => {
     [k, day],
   ]);
   await deny(b, k, day);
+  await write(admin.token, [[k, { ...day, activity: "A".repeat(48) }]]);
+  await deny(b, k, { ...day, activity: "Test" });
+  for (const activity of ["   ", "A".repeat(49), 5])
+    await deny(admin, k, { ...day, activity });
+  const loop = {
+    ...day,
+    activity: "Giro in moto",
+    stops: ["a", "b", "c"].map((placeId) => ({ placeId, role: "primary" })),
+    legs: ["a", "b", "c"].map((from, i) => ({
+      from,
+      to: ["b", "c", "a"][i],
+      mode: "motorbike",
+      phase: "sameDay",
+      confirmed: true,
+      overnight: false,
+    })),
+  };
+  await write(admin.token, [
+    ["places/b", { ...sample.places.a, name: "B", lat: 19 }],
+    ["places/c", { ...sample.places.a, name: "C", lat: 20 }],
+    [k, loop],
+  ]);
+  for (const change of [
+    { to: "absent" },
+    { overnight: true },
+    { journey: "x" },
+  ])
+    await deny(admin, k, { ...loop, legs: [{ ...loop.legs[0], ...change }] });
   await deny(b, "places/a", sample.places.a);
   await deny(admin, "places/a", { ...sample.places.a, lon: 12 });
   await deny(admin, k, {
@@ -62,6 +90,31 @@ test("permessi Firestore con quattro identità locali", async () => {
     ["sections/base-1", legacy],
     ["items/base-1-0", { ...row, createdBy: admin.uid, sectionId: "base-1" }],
   ]);
+  for (const id of [
+    "sections/base-0",
+    "items/base-0-0",
+    "sections/base-1",
+    "items/base-1-0",
+  ]) {
+    await write(b.token, [[id, { name: "Nuovo nome" }, true]]);
+    await write(c.token, [[id, { name: "Secondo nome" }, true]]);
+    await write(out.token, [[id, { name: "Esterno" }, true]], 403);
+    for (const change of [
+      { archived: true },
+      { name: "Altro", archived: true },
+      { name: " " },
+      { name: "x".repeat(101) },
+      { createdBy: b.uid },
+      { order: 10 },
+    ])
+      await write(b.token, [[id, change, true]], 403);
+  }
+  await write(b.token, [["items/base-0-0", { sectionId: "one" }, true]], 403);
+  await write(b.token, [["items/manual", { ...row, sectionId: "base-0" }]]);
+  for (const id of ["sections/one", "items/manual"])
+    await write(c.token, [[id, { name: "Altro" }, true]], 403);
+  await write(admin.token, [["items/base-0-0", { archived: true }, true]]);
+  await write(b.token, [["items/base-0-0", { name: "Altro" }, true]], 403);
   const packed = {
     itemId: "base-1-0",
     uid: b.uid,

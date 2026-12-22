@@ -101,7 +101,7 @@ function details(d: Day) {
     if (!shown.has(text))
       shown.set(
         text,
-        `<span class="${l.mode === "train" ? "rail" : ""}"><svg width="22" height="8">${stroke(l, "M2 4H20")}</svg>${text}</span>`,
+        `<span><svg width="22" height="8">${stroke(l, "M2 4H20")}</svg>${text}</span>`,
       );
     return [
       mode,
@@ -121,7 +121,10 @@ function details(d: Day) {
     d.uncertainty && !/da confermare/i.test(d.uncertainty)
       ? esc(d.uncertainty)
       : "";
-  return `<h2>${esc(d.label)}</h2><div class="sr">${stops.join(", ")}. ${ordered.length ? "Collegamenti schematici. " + ordered.join(". ") : ""}</div><div class="legend" aria-hidden="true">${[...shown.values()].join("")}</div><small>${notice}</small>`;
+  const activity = d.activity
+    ? `<p class="activity">${esc(d.activity)}</p>`
+    : "";
+  return `<h2>${esc(d.label)}</h2>${activity}<div class="sr">${stops.join(", ")}. ${ordered.length ? "Collegamenti schematici. " + ordered.join(". ") : ""}</div><div class="legend" aria-hidden="true">${[...shown.values()].join("")}</div><small>${notice}</small>`;
 }
 export function renderTrip(value: string) {
   date = value;

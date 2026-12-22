@@ -38,6 +38,9 @@ try {
   const key = (k) => p.keyboard.press(k);
   await click("#account");
   const file = "itinerary.seed.json";
+  const itinerary = fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file))
+    : sample;
   await p.locator("dialog input").setInputFiles(
     fs.existsSync(file)
       ? file
@@ -142,6 +145,12 @@ try {
         });
       const { center } = await sample.jsonValue();
       await sample.dispose();
+      const current = itinerary.days.find((d) => d.date === date);
+      assert.equal(await p.locator("#details h2").textContent(), current.label);
+      assert.deepEqual(
+        await p.locator("#details .activity").allTextContents(),
+        current.activity ? [current.activity] : [],
+      );
       assert.ok(
         Math.abs(center - width / 2) < 1,
         `${context}: center ${center}, expected ${width / 2}`,
@@ -237,9 +246,36 @@ try {
   await q.locator(".cell").first().click();
   await q.locator("[data-value=maybe]").click();
   await p.waitForSelector("td span .maybe");
+  for (const [id, name] of [
+    ["base-0", "Documenti & altro"],
+    ["base-0-0", "Documento di viaggio"],
+  ]) {
+    await q.locator(`[data-row="${id}"]`).click();
+    assert.equal(await q.locator("#edit .plain").count(), 0);
+    await q.locator("#edit input").fill(name);
+    await q.locator("#edit .primary").click();
+    await p.locator("#groups").getByText(name, { exact: true }).waitFor();
+    await q.locator("#edit").waitFor({ state: "hidden" });
+  }
+  await p
+    .locator(
+      '#progress progress[aria-label="Documenti & altro, scelte decise"]',
+    )
+    .waitFor();
+  await p
+    .locator("#group-base-0 tbody tr:first-child td span .maybe")
+    .waitFor();
   assert.equal(await input.inputValue(), "Test");
   await input.press("Enter");
   await p.getByText("Test", { exact: true }).waitFor();
+  await q.getByText("Test", { exact: true }).waitFor();
+  assert.equal(
+    await q
+      .locator("button[data-item]")
+      .filter({ hasText: /^Test$/ })
+      .count(),
+    0,
+  );
   for (const value of ["yes", "packed", "no", "maybe", "unset"]) {
     await click(".cell");
     await click("[data-value=" + value + "]");
