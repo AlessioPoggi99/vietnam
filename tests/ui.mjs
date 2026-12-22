@@ -246,17 +246,19 @@ try {
   await q.locator(".cell").first().click();
   await q.locator("[data-value=maybe]").click();
   await p.waitForSelector("td span .maybe");
-  for (const [id, name] of [
-    ["base-0", "Documenti & altro"],
-    ["base-0-0", "Documento di viaggio"],
-  ]) {
-    await q.locator(`[data-row="${id}"]`).click();
+  async function renameAsMember(control, name) {
+    await control.click();
     assert.equal(await q.locator("#edit .plain").count(), 0);
     await q.locator("#edit input").fill(name);
     await q.locator("#edit .primary").click();
     await p.locator("#groups").getByText(name, { exact: true }).waitFor();
     await q.locator("#edit").waitFor({ state: "hidden" });
   }
+  await renameAsMember(q.locator('[data-row="base-0"]'), "Documenti & altro");
+  await renameAsMember(
+    q.locator('[data-row="base-0-0"]'),
+    "Documento di viaggio",
+  );
   await p
     .locator(
       '#progress progress[aria-label="Documenti & altro, scelte decise"]',
@@ -268,13 +270,16 @@ try {
   assert.equal(await input.inputValue(), "Test");
   await input.press("Enter");
   await p.getByText("Test", { exact: true }).waitFor();
-  await q.getByText("Test", { exact: true }).waitFor();
-  assert.equal(
-    await q
-      .locator("button[data-item]")
-      .filter({ hasText: /^Test$/ })
-      .count(),
-    0,
+  await renameAsMember(
+    q.getByRole("button", { name: "Test", exact: true }),
+    "Voce rinominata",
+  );
+  await p.locator("#add .add").click();
+  await p.locator("#add input").fill("Sezione manuale");
+  await p.locator("#add input").press("Enter");
+  await renameAsMember(
+    q.getByRole("button", { name: "Gestisci Sezione manuale" }),
+    "Sezione rinominata",
   );
   for (const value of ["yes", "packed", "no", "maybe", "unset"]) {
     await click(".cell");
@@ -304,7 +309,7 @@ try {
   assert.deepEqual(await progress(), [1, 1]);
   assert.equal(await p.locator("#group-base-2 .cell .packed").count(), 1);
   await click('[data-filter="0"]');
-  await p.getByText("Test", { exact: true }).click();
+  await p.getByText("Voce rinominata", { exact: true }).click();
   const linkedName = "Modulo (https://example.org/modulo)";
   await p.locator("#edit input").fill(linkedName);
   await click("#edit .primary");

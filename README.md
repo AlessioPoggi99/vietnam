@@ -55,7 +55,7 @@ Gli indirizzi tecnici non ricevono email di verifica o recupero. In caso di smar
 
 L’iniziale in alto apre il pannello account con Esci. La dicitura «Tu» identifica la colonna modificabile.
 
-Tutti i membri possono rinominare le sezioni e le voci create da **Inizializza checklist**, anche nelle liste già esistenti. La modifica si sincronizza per tutti e conserva le scelte. Per le aggiunte manuali, anche dentro una sezione iniziale, la rinomina resta riservata al creatore e all’amministratore. Solo questi ultimi possono archiviare. Per attivare i nuovi permessi aggiornare le regole Firestore e l'app senza reinizializzare la checklist.
+Tutti i membri possono rinominare qualsiasi sezione o voce attiva della checklist, incluse le aggiunte manuali di altri membri e dell’amministratore. Il nuovo nome si sincronizza per tutti e conserva le scelte personali. Solo il creatore e l’amministratore possono archiviare. Per attivare i nuovi permessi aggiornare le regole Firestore e l'app senza reinizializzare la checklist.
 
 Assegnare `admin` soltanto all’UID dell’organizzatore. I due utenti `member` possono inserire singole voci e sezioni. Le regole riservano all’amministratore la creazione dei documenti con prefisso `base-` usati per inizializzare la checklist e le scritture dei luoghi e delle giornate. Nell’anteprima locale si usa sempre un amministratore fittizio.
 

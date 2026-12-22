@@ -81,6 +81,11 @@ test("permessi Firestore con quattro identità locali", async () => {
   await write(admin.token, [
     ["sections/base-0", { ...row, createdBy: admin.uid, kind: "packing" }],
     ["items/base-0-0", { ...row, createdBy: admin.uid, sectionId: "base-0" }],
+    ["sections/custom", { ...row, createdBy: admin.uid, kind: "packing" }],
+    [
+      "items/custom-item",
+      { ...row, createdBy: admin.uid, sectionId: "custom" },
+    ],
   ]);
   await deny(b, "sections/base-1", { ...row, kind: "predeparture" });
   const legacy = { ...row, createdBy: admin.uid, kind: "predeparture" };
@@ -91,6 +96,8 @@ test("permessi Firestore con quattro identità locali", async () => {
     ["items/base-1-0", { ...row, createdBy: admin.uid, sectionId: "base-1" }],
   ]);
   for (const id of [
+    "sections/custom",
+    "items/custom-item",
     "sections/base-0",
     "items/base-0-0",
     "sections/base-1",
@@ -111,8 +118,13 @@ test("permessi Firestore con quattro identità locali", async () => {
   }
   await write(b.token, [["items/base-0-0", { sectionId: "one" }, true]], 403);
   await write(b.token, [["items/manual", { ...row, sectionId: "base-0" }]]);
-  for (const id of ["sections/one", "items/manual"])
-    await write(c.token, [[id, { name: "Altro" }, true]], 403);
+  for (const id of ["sections/one", "items/manual", "items/two"]) {
+    await write(c.token, [[id, { name: "Altro" }, true]]);
+    await write(c.token, [[id, { archived: true }, true]], 403);
+    await write(c.token, [[id, { createdBy: c.uid }, true]], 403);
+  }
+  await write(b.token, [["items/manual", { archived: true }, true]]);
+  await write(c.token, [["items/manual", { archived: false }, true]], 403);
   await write(admin.token, [["items/base-0-0", { archived: true }, true]]);
   await write(b.token, [["items/base-0-0", { name: "Altro" }, true]], 403);
   const packed = {
@@ -158,7 +170,6 @@ test("permessi Firestore con quattro identità locali", async () => {
     [["notes/n", { date: sample.days[1].date, updatedAt: stamp }, true]],
     403,
   );
-  await write(c.token, [["items/two", { name: "Cambio" }, true]], 403);
   await write(b.token, [["items/two", { name: "Cambio" }, true]]);
   await write(admin.token, [["sections/one", { archived: true }, true]]);
   await deny(b, "notes/n", { ...note, authorUid: c.uid });

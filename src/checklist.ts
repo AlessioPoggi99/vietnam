@@ -1,7 +1,7 @@
 import { packing } from "./seed.ts";
 import { linkify } from "./escape.ts";
 import type { Change } from "./firebase.ts";
-import { sorted, type Item, type Section, type Status } from "./model.ts";
+import { sorted, type Section, type Status } from "./model.ts";
 import {
   $,
   esc,
@@ -57,13 +57,8 @@ function active(id: string) {
 function form(id: string) {
   return `<form data-section="${esc(id)}" hidden><input aria-label="Nome ${id ? "elemento" : "sezione"}" placeholder="Nome ${id ? "elemento" : "sezione"}" required maxlength="100"><button class="primary">Aggiungi</button><button type="button" class="plain" aria-label="Annulla">${icon("close")}</button></form><button class="plain add">${icon("plus")} Aggiungi ${id ? "elemento" : "sezione"}</button>`;
 }
-function canRename(id: string, row: Section | Item) {
-  const seeded = "sectionId" in row ? /^base-\d+-\d+$/ : /^base-\d+$/;
-  return !row.archived && (can(row.createdBy) || seeded.test(id));
-}
-function itemName(id: string, name: string, editable: boolean) {
+function itemName(id: string, name: string) {
   const html = linkify(name);
-  if (!editable) return html;
   const action = `data-item data-row="${esc(id)}"`;
   // Keep the edit control separate from any links in the item.
   if (html.includes("<a "))
@@ -72,8 +67,6 @@ function itemName(id: string, name: string, editable: boolean) {
 }
 function section(id: string, row: Section) {
   const members = sorted(state.members);
-  const edit = (k: string, name: string) =>
-    `<button class="plain" data-row="${esc(k)}" aria-label="Gestisci ${esc(name)}">${icon("edit")}</button>`;
   const rows = active(id)
     .map(([k, item]) => {
       const own = state.statuses[k + "__" + uid]?.value;
@@ -82,7 +75,7 @@ function section(id: string, row: Section) {
         (filter === 2 && own !== "yes")
       )
         return "";
-      return `<tr><th scope="row">${itemName(k, item.name, canRename(k, item))}</th>${members
+      return `<tr><th scope="row">${itemName(k, item.name)}</th>${members
         .map(([user, m]) => {
           const status = choice(state.statuses[k + "__" + user]);
           const title = esc(
@@ -94,7 +87,7 @@ function section(id: string, row: Section) {
         .join("")}</tr>`;
     })
     .join("");
-  return `<div class="head"><h2>${linkify(row.name)}</h2>${canRename(id, row) ? edit(id, row.name) : ""}</div>
+  return `<div class="head"><h2>${linkify(row.name)}</h2><button class="plain" data-row="${esc(id)}" aria-label="Gestisci ${esc(row.name)}">${icon("edit")}</button></div>
  <table aria-label="${esc(row.name)}"><thead><tr><th scope="col">Elemento</th>${members.map(([k, m]) => `<th scope="col" class="${k === uid ? "mine" : ""}">${esc(m.displayName)}${k === uid ? "<small>Tu</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${rows ? "" : "<p>Nessun elemento</p>"}`;
 }
 const rendered = new WeakMap<Element, string>();
@@ -210,7 +203,7 @@ function duplicate(sectionId: string, name: string, ignore = "") {
 }
 function manage(id: string, item: boolean) {
   const row = item ? state.items[id] : state.sections[id];
-  if (!row || !canRename(id, row)) return;
+  if (!row || row.archived) return;
   const archiveButton = can(row.createdBy)
     ? '<button type="button" class="plain">Archivia</button>'
     : "";

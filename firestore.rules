@@ -33,11 +33,11 @@ service cloud.firestore {
       return validRow(d) && d.createdBy == request.auth.uid
         && d.createdAt == request.time && !d.archived;
     }
-    function editRow(d, seeded) {
+    function editRow(d) {
       let changed = d.diff(resource.data).affectedKeys();
       return member() && validRow(d) && changed.hasOnly(['archived','name'])
-        && (resource.data.createdBy == request.auth.uid || admin()
-          || (seeded && !resource.data.archived && changed.hasOnly(['name'])));
+        && ((!resource.data.archived && changed.hasOnly(['name']))
+          || resource.data.createdBy == request.auth.uid || admin());
     }
     match /{table}/{id} {
       allow read: if table in ['members','days','places','sections','items','statuses','notes'] && member();
@@ -46,14 +46,14 @@ service cloud.firestore {
       allow create: if canCreateRow(id) && newRow(request.resource.data)
         && request.resource.data.keys().hasOnly(['name','order','kind','createdBy','createdAt','archived'])
         && request.resource.data.kind == 'packing' && id != 'base-1';
-      allow update: if editRow(request.resource.data, id.matches('base-[0-9]+'));
+      allow update: if editRow(request.resource.data);
     }
     match /items/{id} {
       allow create: if canCreateRow(id) && newRow(request.resource.data)
         && request.resource.data.keys().hasOnly(['name','order','sectionId','createdBy','createdAt','archived'])
         && rowKey(request.resource.data.sectionId)
         && getAfter(path('sections',request.resource.data.sectionId)).data.archived == false;
-      allow update: if editRow(request.resource.data, id.matches('base-[0-9]+-[0-9]+'));
+      allow update: if editRow(request.resource.data);
     }
     match /statuses/{id} {
       function own(d) {
